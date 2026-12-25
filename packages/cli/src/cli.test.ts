@@ -100,6 +100,10 @@ describe("tenurely CLI audit verifier", () => {
     const missing = captureIo();
     expect(await runCli([], missing.io)).toBe(1);
     expect(missing.stderr.join("\n")).toContain("Usage:");
+    expect(missing.stderr.join("\n")).toContain("tenurely verify-audit");
+    expect(missing.stderr.join("\n")).toContain("tenurely init");
+    expect(missing.stderr.join("\n")).toContain("tenurely connect");
+    expect(missing.stderr.join("\n")).not.toContain("tenurely policy export");
     expect(missing.stdout).toEqual([]);
 
     const unknown = captureIo();
