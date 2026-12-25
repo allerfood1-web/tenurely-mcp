@@ -1,0 +1,22 @@
+{
+  "name": "@tenurely/cli",
+  "version": "0.1.0",
+  "description": "Tenurely CLI: verify signed audit exports and connect local MCP clients to the Tenurely gateway.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "tenurely": "./bin/tenurely.js" },
+  "scripts": {
+    "typecheck": "tsc --noEmit --pretty false",
+    "test": "vitest run",
+    "build": "tsc --noEmit --pretty false",
+    "start": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "tsx": "^4.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

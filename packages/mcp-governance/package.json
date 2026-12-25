@@ -1,0 +1,28 @@
+{
+  "name": "@tenurely/mcp-governance",
+  "version": "0.1.0",
+  "description": "Tenurely governance MCP server: tenure status, scope elevation requests, and outcome reporting for AI agents.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "bin": { "tenurely-mcp-governance": "./bin/tenurely-mcp-governance.js" },
+  "scripts": {
+    "typecheck": "tsc --noEmit --pretty false",
+    "test": "vitest run",
+    "build": "tsc --noEmit --pretty false",
+    "start": "tsx src/stdio.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@tenurely/shared": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

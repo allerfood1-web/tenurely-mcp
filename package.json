@@ -1,0 +1,17 @@
+{
+  "name": "tenurely-mcp",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Open-source MCP governance SDK and CLI for AI agents — earned autonomy, trust tiers, and policy enforcement.",
+  "license": "MIT",
+  "packageManager": "pnpm@10.33.4",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
