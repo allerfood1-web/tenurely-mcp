@@ -23,7 +23,7 @@ function usage(io: CliIo): number {
   tenurely verify-audit <file.json>
   tenurely init [--base-url URL] [--agent-slug SLUG]
   tenurely connect --org SLUG --token TOKEN [--client claude|cursor|windsurf|vscode] [--base-url URL] [--agent-slug SLUG] [--dry-run]
-  tenurely connect --server stripe|github|slack|linear|notion|supabase|hubspot|vercel --client claude|cursor|windsurf|openai|http --policy read-only|approval-on-writes|tier-gated [--dry-run]`);
+  tenurely connect --server stripe|github|slack|linear|notion|supabase|hubspot|vercel --client claude|cursor|claude-code|windsurf|codex --policy fintech-strict|engineering-balanced|read-only-audit [--dry-run]`);
   return 1;
 }
 
@@ -65,7 +65,7 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
     if (serverFlag || policyFlag) {
       if (!isQuickConnectServer(serverFlag) || !isQuickConnectClient(clientFlag) || !isQuickConnectPolicy(policyFlag)) {
         io.stderr(
-          "Unknown quick-connect flags. Use --server stripe|github|slack|linear|notion|supabase|hubspot|vercel --client claude|cursor|windsurf|openai|http --policy read-only|approval-on-writes|tier-gated.",
+          "Unknown quick-connect flags. Use --server stripe|github|slack|linear|notion|supabase|hubspot|vercel --client claude|cursor|claude-code|windsurf|codex --policy fintech-strict|engineering-balanced|read-only-audit.",
         );
         return 1;
       }

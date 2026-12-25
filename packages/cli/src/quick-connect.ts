@@ -10,10 +10,10 @@ export const QUICK_CONNECT_SERVERS = [
 ] as const;
 export type QuickConnectServer = (typeof QUICK_CONNECT_SERVERS)[number];
 
-export const QUICK_CONNECT_CLIENTS = ["claude", "cursor", "windsurf", "openai", "http"] as const;
+export const QUICK_CONNECT_CLIENTS = ["claude", "cursor", "claude-code", "windsurf", "codex"] as const;
 export type QuickConnectClient = (typeof QUICK_CONNECT_CLIENTS)[number];
 
-export const QUICK_CONNECT_POLICIES = ["read-only", "approval-on-writes", "tier-gated"] as const;
+export const QUICK_CONNECT_POLICIES = ["fintech-strict", "engineering-balanced", "read-only-audit"] as const;
 export type QuickConnectPolicy = (typeof QUICK_CONNECT_POLICIES)[number];
 
 export const QUICK_CONNECT_SERVER_LABELS: Record<QuickConnectServer, string> = {
@@ -30,15 +30,23 @@ export const QUICK_CONNECT_SERVER_LABELS: Record<QuickConnectServer, string> = {
 export const QUICK_CONNECT_CLIENT_LABELS: Record<QuickConnectClient, string> = {
   claude: "Claude Desktop",
   cursor: "Cursor",
+  "claude-code": "Claude Code",
   windsurf: "Windsurf",
-  openai: "OpenAI Agents SDK",
-  http: "Streamable HTTP",
+  codex: "Codex / CLI",
 };
 
 export const QUICK_CONNECT_POLICY_LABELS: Record<QuickConnectPolicy, string> = {
-  "read-only": "Read-Only",
-  "approval-on-writes": "Approval on Writes",
-  "tier-gated": "Tier-Gated Autonomy",
+  "fintech-strict": "Fintech Strict",
+  "engineering-balanced": "Engineering Balanced",
+  "read-only-audit": "Read-Only Audit",
+};
+
+export const QUICK_CONNECT_CONFIG_PATHS: Record<QuickConnectClient, string> = {
+  claude: "claude_desktop_config.json",
+  cursor: ".cursor/mcp.json",
+  "claude-code": "~/.claude.json",
+  windsurf: "~/.codeium/windsurf/mcp_config.json",
+  codex: "~/.codex/config.toml",
 };
 
 const PROXY = "https://<host>/api/gateway/mcp/<agent-slug>";
@@ -63,12 +71,24 @@ export function quickConnectCliOneLiner(input: {
   return `npx @tenurely/cli connect --server ${input.server} --client ${input.client} --policy ${input.policy}`;
 }
 
+export function quickConnectConfigPath(client: QuickConnectClient): string {
+  return QUICK_CONNECT_CONFIG_PATHS[client];
+}
+
 function gatewayHeaders(server: QuickConnectServer, policy: QuickConnectPolicy) {
   return {
     Authorization: "Bearer ${TENURELY_AGENT_TOKEN}",
     "X-Tenurely-Upstream": server,
     "X-Tenurely-Policy": policy,
   };
+}
+
+function renderCodexToml(server: QuickConnectServer, policy: QuickConnectPolicy): string {
+  return `[mcp_servers.${server}]
+url = "${PROXY}"
+bearer_token_env_var = "TENURELY_AGENT_TOKEN"
+http_headers = { "X-Tenurely-Upstream" = "${server}", "X-Tenurely-Policy" = "${policy}" }
+`;
 }
 
 export function renderQuickConnectConfig(input: {
@@ -101,6 +121,21 @@ export function renderQuickConnectConfig(input: {
       2,
     );
   }
+  if (input.client === "claude-code") {
+    return JSON.stringify(
+      {
+        mcpServers: {
+          [input.server]: {
+            type: "http",
+            url: PROXY,
+            headers,
+          },
+        },
+      },
+      null,
+      2,
+    );
+  }
   if (input.client === "windsurf") {
     return JSON.stringify(
       {
@@ -115,33 +150,8 @@ export function renderQuickConnectConfig(input: {
       2,
     );
   }
-  if (input.client === "openai") {
-    return JSON.stringify(
-      {
-        mcpServers: {
-          [input.server]: {
-            type: "streamable-http",
-            url: PROXY,
-            headers,
-          },
-        },
-      },
-      null,
-      2,
-    );
-  }
-  if (input.client === "http") {
-    return JSON.stringify(
-      {
-        transport: "streamable-http",
-        url: PROXY,
-        headers,
-        upstream: input.server,
-        policy: input.policy,
-      },
-      null,
-      2,
-    );
+  if (input.client === "codex") {
+    return renderCodexToml(input.server, input.policy);
   }
   return JSON.stringify(
     {
@@ -162,6 +172,7 @@ export function renderQuickConnectPayload(input: {
   client: QuickConnectClient;
   policy: QuickConnectPolicy;
 }) {
+  const configText = renderQuickConnectConfig(input);
   return {
     server: input.server,
     serverLabel: QUICK_CONNECT_SERVER_LABELS[input.server],
@@ -169,7 +180,9 @@ export function renderQuickConnectPayload(input: {
     clientLabel: QUICK_CONNECT_CLIENT_LABELS[input.client],
     policy: input.policy,
     policyLabel: QUICK_CONNECT_POLICY_LABELS[input.policy],
+    configPath: quickConnectConfigPath(input.client),
+    configFormat: input.client === "codex" ? "toml" : "json",
     cli: quickConnectCliOneLiner(input),
-    config: JSON.parse(renderQuickConnectConfig(input)) as unknown,
+    config: input.client === "codex" ? configText : (JSON.parse(configText) as unknown),
   };
 }
