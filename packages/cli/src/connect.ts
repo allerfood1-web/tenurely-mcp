@@ -2,13 +2,18 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
+export const CONNECT_CLIENTS = ["claude", "cursor", "windsurf", "vscode"] as const;
+export type ConnectClient = (typeof CONNECT_CLIENTS)[number];
+
 export type ConnectOptions = {
   org: string;
   token: string;
   baseUrl?: string;
   agentSlug?: string;
+  client?: ConnectClient;
   cwd?: string;
   home?: string;
+  dryRun?: boolean;
 };
 
 export type WrapResult = {
@@ -16,9 +21,14 @@ export type WrapResult = {
   discovered: string[];
   wrapped: string[];
   backups: string[];
+  client?: ConnectClient;
 };
 
 type JsonObject = Record<string, unknown>;
+
+export function isConnectClient(value: string | undefined): value is ConnectClient {
+  return CONNECT_CLIENTS.includes(value as ConnectClient);
+}
 
 export function gatewayUrlFor(options: ConnectOptions): string {
   const base = (options.baseUrl ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
@@ -26,14 +36,31 @@ export function gatewayUrlFor(options: ConnectOptions): string {
   return `${base}/api/gateway/mcp/${slug}`;
 }
 
-export function discoverMcpConfigPaths(cwd: string, home: string): string[] {
-  return [
-    join(cwd, ".cursor", "mcp.json"),
-    join(home, ".cursor", "mcp.json"),
-    join(cwd, ".vscode", "mcp.json"),
+export function discoverMcpConfigPaths(cwd: string, home: string, client?: ConnectClient): string[] {
+  const cursor = [join(cwd, ".cursor", "mcp.json"), join(home, ".cursor", "mcp.json")];
+  const vscode = [join(cwd, ".vscode", "mcp.json"), join(home, ".vscode", "mcp.json")];
+  const claude = [
     join(home, "Library", "Application Support", "Claude", "claude_desktop_config.json"),
     join(home, ".config", "Claude", "claude_desktop_config.json"),
+    join(cwd, "claude_desktop_config.json"),
   ];
+  const windsurf = [
+    join(cwd, ".windsurf", "mcp.json"),
+    join(home, ".codeium", "windsurf", "mcp_config.json"),
+    join(home, ".windsurf", "mcp.json"),
+  ];
+  if (client === "cursor") return cursor;
+  if (client === "vscode") return vscode;
+  if (client === "claude") return claude;
+  if (client === "windsurf") return windsurf;
+  return [...cursor, ...vscode, ...claude, ...windsurf];
+}
+
+export function defaultConfigPathForClient(cwd: string, client: ConnectClient): string {
+  if (client === "vscode") return join(cwd, ".vscode", "mcp.json");
+  if (client === "claude") return join(cwd, "claude_desktop_config.json");
+  if (client === "windsurf") return join(cwd, ".windsurf", "mcp.json");
+  return join(cwd, ".cursor", "mcp.json");
 }
 
 function readJson(path: string): JsonObject {
@@ -85,14 +112,17 @@ export function connectLocalMcp(options: ConnectOptions): WrapResult {
   const cwd = options.cwd ?? process.cwd();
   const home = options.home ?? homedir();
   const gatewayUrl = gatewayUrlFor(options);
-  const discovered = discoverMcpConfigPaths(cwd, home).filter((path) => existsSync(path));
-  const targets = discovered.length > 0 ? discovered : [join(cwd, ".cursor", "mcp.json")];
+  const discovered = [...new Set(discoverMcpConfigPaths(cwd, home, options.client).filter((path) => existsSync(path)))];
+  const fallback = options.client ? defaultConfigPathForClient(cwd, options.client) : join(cwd, ".cursor", "mcp.json");
+  const targets = discovered.length > 0 ? discovered : [fallback];
   const wrapped: string[] = [];
   const backups: string[] = [];
-  for (const path of targets) {
-    const result = wrapMcpConfig({ path, gatewayUrl, token: options.token });
-    if (result.wrote) wrapped.push(path);
-    if (result.backup) backups.push(result.backup);
+  if (!options.dryRun) {
+    for (const path of targets) {
+      const result = wrapMcpConfig({ path, gatewayUrl, token: options.token });
+      if (result.wrote) wrapped.push(path);
+      if (result.backup) backups.push(result.backup);
+    }
   }
-  return { gatewayUrl, discovered, wrapped, backups };
+  return { gatewayUrl, discovered, wrapped, backups, client: options.client };
 }

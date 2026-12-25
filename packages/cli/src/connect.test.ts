@@ -16,7 +16,7 @@ describe("tenurely connect", () => {
 
     const result = connectLocalMcp({
       org: "acme",
-      token: "test-agent-token",
+      token: "tnly_test_token",
       baseUrl: "https://tenurely.test",
       agentSlug: "support",
       cwd,
@@ -31,10 +31,41 @@ describe("tenurely connect", () => {
     };
     expect(wrapped.mcpServers.github).toBeTruthy();
     expect(wrapped.mcpServers.tenurely.url).toBe("https://tenurely.test/api/gateway/mcp/support");
-    expect(wrapped.mcpServers.tenurely.headers.Authorization).toBe("Bearer test-agent-token");
+    expect(wrapped.mcpServers.tenurely.headers.Authorization).toBe("Bearer tnly_test_token");
     const backup = JSON.parse(readFileSync(`${configPath}.tenurely.bak`, "utf8")) as {
       mcpServers: { github: { url: string } };
     };
     expect(backup.mcpServers.github.url).toBe("https://api.githubcopilot.com/mcp/");
+  });
+
+  it("wraps only the requested client config when --client is set", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "tenurely-connect-client-"));
+    mkdirSync(join(cwd, ".cursor"), { recursive: true });
+    mkdirSync(join(cwd, ".vscode"), { recursive: true });
+    const cursorPath = join(cwd, ".cursor", "mcp.json");
+    const vscodePath = join(cwd, ".vscode", "mcp.json");
+    writeFileSync(cursorPath, JSON.stringify({ mcpServers: { github: { url: "https://cursor.example/mcp" } } }, null, 2));
+    writeFileSync(vscodePath, JSON.stringify({ servers: { github: { url: "https://vscode.example/mcp" } } }, null, 2));
+
+    const result = connectLocalMcp({
+      org: "acme",
+      token: "tnly_test_token",
+      client: "vscode",
+      baseUrl: "https://tenurely.test",
+      agentSlug: "support",
+      cwd,
+      home: cwd,
+    });
+
+    expect(result.client).toBe("vscode");
+    expect(result.wrapped).toEqual([vscodePath]);
+    expect(result.wrapped).not.toContain(cursorPath);
+    const vscode = JSON.parse(readFileSync(vscodePath, "utf8")) as {
+      servers: { tenurely: { type: string; url: string } };
+    };
+    expect(vscode.servers.tenurely.type).toBe("http");
+    expect(vscode.servers.tenurely.url).toBe("https://tenurely.test/api/gateway/mcp/support");
+    const cursor = JSON.parse(readFileSync(cursorPath, "utf8")) as { mcpServers: { tenurely?: unknown } };
+    expect(cursor.mcpServers.tenurely).toBeUndefined();
   });
 });

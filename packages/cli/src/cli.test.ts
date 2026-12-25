@@ -131,3 +131,48 @@ describe("tenurely CLI audit verifier", () => {
     expect(connectMissing.stderr.join("\n")).toContain("Usage:");
   });
 });
+
+describe("tenurely CLI quick-connect catalog flags", () => {
+  it("parses the docs one-liner and prints the exact client config", async () => {
+    const captured = captureIo();
+    const code = await runCli(
+      ["connect", "--server", "stripe", "--client", "cursor", "--policy", "read-only"],
+      captured.io,
+    );
+    expect(code).toBe(0);
+    expect(captured.stderr).toEqual([]);
+    const payload = JSON.parse(captured.stdout[0] ?? "{}") as {
+      cli?: string;
+      config?: { mcpServers?: { stripe?: { url?: string; headers?: Record<string, string> } } };
+    };
+    expect(payload.cli).toBe("npx @tenurely/cli connect --server stripe --client cursor --policy read-only");
+    expect(payload.config?.mcpServers?.stripe?.url).toBe("https://<host>/api/gateway/mcp/<agent-slug>");
+    expect(payload.config?.mcpServers?.stripe?.headers?.["X-Tenurely-Policy"]).toBe("read-only");
+    expect(payload.config?.mcpServers?.stripe?.headers?.["X-Tenurely-Upstream"]).toBe("stripe");
+  });
+
+  it("honors --dry-run for catalog flags without changing stdout shape", async () => {
+    const captured = captureIo();
+    const code = await runCli(
+      ["connect", "--server", "github", "--client", "claude", "--policy", "approval-on-writes", "--dry-run"],
+      captured.io,
+    );
+    expect(code).toBe(0);
+    const payload = JSON.parse(captured.stdout[0] ?? "{}") as {
+      dryRun?: boolean;
+      client?: string;
+      config?: { mcpServers?: { github?: { command?: string } } };
+    };
+    expect(payload.dryRun).toBe(true);
+    expect(payload.client).toBe("claude");
+    expect(payload.config?.mcpServers?.github?.command).toBe("npx");
+  });
+
+  it("rejects incomplete catalog flags instead of falling through to org connect", async () => {
+    const captured = captureIo();
+    const code = await runCli(["connect", "--server", "slack", "--client", "openai"], captured.io);
+    expect(code).toBe(1);
+    expect(captured.stderr.join("\n")).toContain("Unknown quick-connect flags");
+    expect(captured.stdout).toEqual([]);
+  });
+});
