@@ -172,7 +172,7 @@ export function forecastAutonomyAndRoi(raw: AutonomyForecastInput): AutonomyFore
     overrideRate: clamp01(raw.overrideRate),
     avgCostPerCallUsd: finiteNonNegative(raw.avgCostPerCallUsd),
     benchmarkMinutes: finiteNonNegative(raw.benchmarkMinutes ?? DEFAULT_BENCHMARK_MINUTES, DEFAULT_BENCHMARK_MINUTES),
-    currentLevel: raw.currentLevel ?? "probation",
+    currentLevel: raw.currentLevel,
   };
 
   const signals = signalsFromForecastInputs(input);
@@ -180,21 +180,34 @@ export function forecastAutonomyAndRoi(raw: AutonomyForecastInput): AutonomyFore
   const record = trackRecordFromForecastInputs(input);
   const projectedTier = projectTier(record, trust.score);
   const snapshot = evaluateEarnedAutonomy({
-    currentLevel: input.currentLevel ?? projectedTier,
+    currentLevel: raw.currentLevel ?? projectedTier,
     record,
     trustScore: trust.score,
     safetyFloorApplied: trust.safetyFloorApplied,
   });
-  const bottleneck = diagnosePromotionBottleneck(snapshot);
-  const timing = estimateDaysToPromotion({
-    snapshot: evaluateEarnedAutonomy({
-      currentLevel: projectedTier,
-      record,
-      trustScore: trust.score,
-      safetyFloorApplied: trust.safetyFloorApplied,
-    }),
-    monthlyCalls: input.monthlyGovernedCalls,
-  });
+  const diagnosed = diagnosePromotionBottleneck(snapshot);
+  const bottleneck =
+    projectedTier === "probation"
+      ? {
+          ...diagnosed,
+          headline: "Starting tier: Probation — raise execution reliability or lower override rate to unlock Standard",
+        }
+      : diagnosed;
+  const timing =
+    projectedTier === "probation"
+      ? {
+          days: null,
+          label: "Starting tier: Probation — raise execution reliability or lower override rate to unlock Standard",
+        }
+      : estimateDaysToPromotion({
+          snapshot: evaluateEarnedAutonomy({
+            currentLevel: projectedTier,
+            record,
+            trustScore: trust.score,
+            safetyFloorApplied: trust.safetyFloorApplied,
+          }),
+          monthlyCalls: input.monthlyGovernedCalls,
+        });
 
   const completedTasks = Math.round(input.monthlyGovernedCalls * input.executionSuccessRate);
   const spendUsd = roundUsd(input.monthlyGovernedCalls * input.avgCostPerCallUsd);

@@ -230,7 +230,7 @@ function criteriaFor(gate: TierGate, record: ActionTrackRecord, trustScore: numb
   const actions = gate.actionField === "approvedActions" ? record.approvedActions : record.totalActions;
   const rate = overrideRate(record);
   const cleanDays = incidentFreeDays(record, gate);
-  return [
+  const criteria: CriterionProgress[] = [
     {
       id: "governed_actions",
       label: "Governed actions",
@@ -249,25 +249,28 @@ function criteriaFor(gate: TierGate, record: ActionTrackRecord, trustScore: numb
       met: rate < gate.maxOverrideRate,
       progress: rate < gate.maxOverrideRate ? 1 : clampProgress(rate, gate.maxOverrideRate, true),
     },
-    {
+  ];
+  if (gate.incidentFreeDays > 0) {
+    criteria.push({
       id: "incident_free_days",
       label: "Incident-free days",
       current: cleanDays,
       required: gate.incidentFreeDays,
       unit: "days",
       met: cleanDays >= gate.incidentFreeDays,
-      progress: gate.incidentFreeDays === 0 ? 1 : clampProgress(cleanDays, gate.incidentFreeDays),
-    },
-    {
-      id: "trust_score",
-      label: "Trust score",
-      current: trustScore,
-      required: gate.minTrustScore,
-      unit: "score",
-      met: trustScore >= gate.minTrustScore,
-      progress: clampProgress(trustScore, gate.minTrustScore),
-    },
-  ];
+      progress: clampProgress(cleanDays, gate.incidentFreeDays),
+    });
+  }
+  criteria.push({
+    id: "trust_score",
+    label: "Trust score",
+    current: trustScore,
+    required: gate.minTrustScore,
+    unit: "score",
+    met: trustScore >= gate.minTrustScore,
+    progress: clampProgress(trustScore, gate.minTrustScore),
+  });
+  return criteria;
 }
 
 function hold(
@@ -317,7 +320,8 @@ function bottleneckHeadline(snapshot: EarnedAutonomySnapshot, criterion: Criteri
     const remaining = Math.max(0, Math.ceil(criterion.required - criterion.current));
     return `Needs ${remaining} more incident-free day${remaining === 1 ? "" : "s"}`;
   }
-  return `Trust score is ${criterion.current.toFixed(1)}; ${next} needs ${criterion.required}`;
+  const delta = Math.max(0, criterion.required - criterion.current);
+  return `Needs +${delta.toFixed(1)} trust points (${criterion.current.toFixed(1)} / ${criterion.required.toFixed(1)}) to qualify for ${next}`;
 }
 
 function qualifyingNote(snapshot: EarnedAutonomySnapshot, bottleneckId: CriterionProgress["id"]): string | null {
@@ -383,7 +387,7 @@ export function diagnosePromotionBottleneck(snapshot: EarnedAutonomySnapshot): P
     return { headline: snapshot.reason, bottleneckId: null, qualifyingNote: null };
   }
 
-  const note = qualifyingNote(snapshot, preferred.id);
+  const note = preferred.id === "trust_score" ? null : qualifyingNote(snapshot, preferred.id);
   const headline = note ? `${bottleneckHeadline(snapshot, preferred)} — ${note}` : bottleneckHeadline(snapshot, preferred);
   return { headline, bottleneckId: preferred.id, qualifyingNote: note };
 }

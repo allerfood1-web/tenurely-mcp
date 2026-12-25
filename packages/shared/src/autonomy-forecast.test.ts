@@ -47,4 +47,31 @@ describe("promotion bottleneck diagnostics", () => {
     expect(diagnosis.headline).toContain("Needs 11 more governed actions");
     expect(diagnosis.headline).toContain("override rate (1.1%) already qualifies for Trusted");
   });
+
+  it("leads Support Triage with the trust-score gap instead of a qualifying override rate", () => {
+    const snapshot = evaluateEarnedAutonomy({
+      currentLevel: "probation",
+      record: { ...emptyTrackRecord("write"), totalActions: 32, approvedActions: 31, overrides: 1 },
+      trustScore: 58.4,
+    });
+    const diagnosis = diagnosePromotionBottleneck(snapshot);
+    expect(diagnosis.bottleneckId).toBe("trust_score");
+    expect(diagnosis.headline).toBe("Needs +1.6 trust points (58.4 / 60.0) to qualify for Standard");
+  });
+
+  it("never claims Probation gates are met when the forecast stays on Probation", () => {
+    const forecast = forecastAutonomyAndRoi({
+      monthlyGovernedCalls: 400,
+      hourlyRateUsd: 150,
+      executionSuccessRate: 0.7,
+      overrideRate: 0.18,
+      avgCostPerCallUsd: 0.04,
+    });
+    expect(forecast.projectedTier).toBe("probation");
+    expect(forecast.bottleneck.headline).toBe(
+      "Starting tier: Probation — raise execution reliability or lower override rate to unlock Standard",
+    );
+    expect(forecast.bottleneck.headline).not.toContain("gates are met");
+    expect(forecast.daysToPromotionLabel).not.toContain("gates are met");
+  });
 });

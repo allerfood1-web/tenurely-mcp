@@ -11,3 +11,5 @@ export * from "./earned-autonomy";
 export * from "./roi-formula";
 export * from "./autonomy-forecast";
 export * from "./abac";
+export * from "./tool-risk";
+export * from "./trust-trajectory";

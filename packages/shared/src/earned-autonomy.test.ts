@@ -41,6 +41,16 @@ describe("earned autonomy gates", () => {
     expect(snapshot.reasonCode).toBe("HOLD_INSUFFICIENT_ACTIONS");
   });
 
+  it("omits a zero-day incident gate from probation criteria", () => {
+    const snapshot = evaluateEarnedAutonomy({
+      currentLevel: "probation",
+      record: { ...emptyTrackRecord("write"), totalActions: 32, approvedActions: 31, overrides: 1 },
+      trustScore: 58.4,
+    });
+    expect(snapshot.criteria.some((row) => row.id === "incident_free_days")).toBe(false);
+    expect(snapshot.reasonCode).toBe("HOLD_TRUST_BELOW_GATE");
+  });
+
   it("emits deterministic demotion reason codes", () => {
     const demotion = evaluateEarnedDemotion({
       currentLevel: "trusted",
