@@ -7,3 +7,5 @@ export * from "./events";
 export * from "./adapters";
 export * from "./trust-score";
 export * from "./tenurely-yaml";
+export * from "./earned-autonomy";
+export * from "./roi-formula";

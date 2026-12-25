@@ -39,7 +39,7 @@ Storage sits behind the `GovernanceBackend` interface. `MemoryGovernanceBackend`
 | Package | Description |
 | --- | --- |
 | [`@tenurely/mcp-governance`](packages/mcp-governance) | Governance MCP server (stdio and Streamable HTTP), tool input schemas, and the `GovernanceBackend` contract with an in-memory implementation. |
-| [`@tenurely/shared`](packages/shared) | Trust-tier promotion and demotion rules, deny-by-default tool-call policy, budget evaluation, kill-switch planning, trust score, and the `tenurely.yaml` policy schema. |
+| [`@tenurely/shared`](packages/shared) | Trust-tier promotion and demotion rules, deny-by-default tool-call policy, budget evaluation, kill-switch planning, the deterministic trust score, earned-autonomy promotion gates, the auditable ROI formula, and the `tenurely.yaml` policy schema. |
 | [`@tenurely/cli`](packages/cli) | `tenurely` CLI: offline verification of signed audit exports, gateway config snippets, and local MCP client wiring. |
 
 ## Quickstart
@@ -157,6 +157,26 @@ Promotion rules implemented in `@tenurely/shared`:
 - Trusted to Senior: 250+ actions, an override rate under 1%, and no incidents in 30 days.
 
 An incident, a budget breach, or an error rate above baseline (with at least 20 actions) demotes the agent one level, down to Probation.
+
+### Trust score, promotion gates, and ROI
+
+The trust score is deterministic and uses five weighted pillars (`TRUST_WEIGHTS`):
+
+| Pillar | Weight |
+| --- | --- |
+| Execution reliability | 35% |
+| Policy compliance | 30% |
+| Human approval alignment | 15% |
+| Cost and latency efficiency | 10% |
+| Incident-free streak | 10% |
+
+The safety floor is 40 and the promotion threshold is 75. `signalsFromCounts` derives the pillar signals from raw governed-call counts, including p95 latency against the org target (default 800 ms) and clean-run days.
+
+`evaluateEarnedAutonomy` (`earned-autonomy.ts`) reports each tier gate with live progress and reason codes, so a caller can show why an agent was or was not promoted. `computeAuditableRoi` (`roi-formula.ts`) returns an itemized Net ROI breakdown: labor hours, gross labor value, quality discount, compliance value, and LLM plus platform cost.
+
+```ts
+import { computeTrustScore, signalsFromCounts, evaluateEarnedAutonomy, computeAuditableRoi, TRUST_WEIGHTS } from "@tenurely/shared";
+```
 
 ### CLI
 
