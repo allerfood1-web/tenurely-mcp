@@ -292,3 +292,98 @@ function hold(
 export function autonomyLevelIndex(level: AutonomyLevel): number {
   return AUTONOMY_LEVELS.indexOf(level);
 }
+
+export type PromotionBottleneck = {
+  headline: string;
+  bottleneckId: CriterionProgress["id"] | "safety_floor" | "senior" | "eligible" | null;
+  qualifyingNote: string | null;
+};
+
+function formatRate(value: number): string {
+  return `${(value * 100).toFixed(1)}%`;
+}
+
+function bottleneckHeadline(snapshot: EarnedAutonomySnapshot, criterion: CriterionProgress): string {
+  const next = snapshot.nextLevel ? TIER_LABELS[snapshot.nextLevel] : "the next tier";
+  if (criterion.id === "governed_actions") {
+    const remaining = Math.max(0, Math.ceil(criterion.required - criterion.current));
+    const actionWord = snapshot.gate?.actionField === "approvedActions" ? "approved actions" : "governed actions";
+    return `Needs ${remaining} more ${actionWord}`;
+  }
+  if (criterion.id === "override_rate") {
+    return `Override rate is ${formatRate(criterion.current)}; ${next} needs under ${formatRate(criterion.required)}`;
+  }
+  if (criterion.id === "incident_free_days") {
+    const remaining = Math.max(0, Math.ceil(criterion.required - criterion.current));
+    return `Needs ${remaining} more incident-free day${remaining === 1 ? "" : "s"}`;
+  }
+  return `Trust score is ${criterion.current.toFixed(1)}; ${next} needs ${criterion.required}`;
+}
+
+function qualifyingNote(snapshot: EarnedAutonomySnapshot, bottleneckId: CriterionProgress["id"]): string | null {
+  const next = snapshot.nextLevel ? TIER_LABELS[snapshot.nextLevel] : "the next tier";
+  const others = snapshot.criteria.filter((row) => row.id !== bottleneckId && row.met);
+  const preferred =
+    others.find((row) => row.id === "override_rate") ??
+    others.find((row) => row.id === "trust_score") ??
+    others[0];
+  if (!preferred) return null;
+  if (preferred.id === "override_rate") {
+    return `override rate (${formatRate(preferred.current)}) already qualifies for ${next}`;
+  }
+  if (preferred.id === "trust_score") {
+    return `trust score (${preferred.current.toFixed(1)}) already qualifies for ${next}`;
+  }
+  if (preferred.id === "incident_free_days") {
+    return `incident-free window already qualifies for ${next}`;
+  }
+  return `governed volume already qualifies for ${next}`;
+}
+
+/**
+ * Name the single metric holding an agent back from the next earned tier,
+ * and mention a criterion that already qualifies when one exists.
+ */
+export function diagnosePromotionBottleneck(snapshot: EarnedAutonomySnapshot): PromotionBottleneck {
+  if (snapshot.reasonCode === "HOLD_ALREADY_SENIOR") {
+    return {
+      headline: "Senior Autonomous is the highest earned tier.",
+      bottleneckId: "senior",
+      qualifyingNote: null,
+    };
+  }
+  if (snapshot.eligible) {
+    return {
+      headline: `${TIER_LABELS[snapshot.currentLevel]} gates are met. Human sign-off is still required.`,
+      bottleneckId: "eligible",
+      qualifyingNote: null,
+    };
+  }
+  if (snapshot.reasonCode === "HOLD_SAFETY_FLOOR") {
+    return {
+      headline: "Safety floor is active. Promotion stays blocked until the incident window clears.",
+      bottleneckId: "safety_floor",
+      qualifyingNote: null,
+    };
+  }
+
+  const unmet = snapshot.criteria.filter((row) => !row.met);
+  const preferred =
+    unmet.find((row) => {
+      if (snapshot.reasonCode === "HOLD_INSUFFICIENT_ACTIONS") return row.id === "governed_actions";
+      if (snapshot.reasonCode === "HOLD_OVERRIDE_RATE") return row.id === "override_rate";
+      if (snapshot.reasonCode === "HOLD_INCIDENT_WINDOW") return row.id === "incident_free_days";
+      if (snapshot.reasonCode === "HOLD_TRUST_BELOW_GATE") return row.id === "trust_score";
+      return false;
+    }) ??
+    [...unmet].sort((left, right) => left.progress - right.progress)[0] ??
+    null;
+
+  if (!preferred) {
+    return { headline: snapshot.reason, bottleneckId: null, qualifyingNote: null };
+  }
+
+  const note = qualifyingNote(snapshot, preferred.id);
+  const headline = note ? `${bottleneckHeadline(snapshot, preferred)} — ${note}` : bottleneckHeadline(snapshot, preferred);
+  return { headline, bottleneckId: preferred.id, qualifyingNote: note };
+}

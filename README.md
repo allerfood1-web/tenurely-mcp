@@ -178,6 +178,8 @@ The safety floor is 40 and the promotion threshold is 75. `signalsFromCounts` de
 import { computeTrustScore, signalsFromCounts, evaluateEarnedAutonomy, computeAuditableRoi, TRUST_WEIGHTS } from "@tenurely/shared";
 ```
 
+`forecastAutonomyAndRoi` (`autonomy-forecast.ts`) projects time to the next earned tier and the ROI over a chosen horizon. `diagnosePromotionBottleneck` (`earned-autonomy.ts`) names the single metric holding an agent back from its next tier. `evaluateAbacConstraints` (`abac.ts`) checks tool calls against resource globs, a per-call cost cap, and an environment tag.
+
 ### CLI
 
 ```bash
