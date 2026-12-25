@@ -11,6 +11,33 @@ import {
 } from "./delegation-attenuation";
 
 describe("delegation least-privilege attenuation", () => {
+  it("maps canonical scores onto Senior, Trusted, Standard, and Probation", () => {
+    expect(tierFromDelegationScore(92.3)).toBe("senior");
+    expect(tierFromDelegationScore(86.8)).toBe("trusted");
+    expect(tierFromDelegationScore(76.1)).toBe("standard");
+    expect(tierFromDelegationScore(58.4)).toBe("probation");
+    expect(tierFromDelegationScore(90)).toBe("senior");
+    expect(tierFromDelegationScore(89.9)).toBe("trusted");
+    expect(tierFromDelegationScore(80)).toBe("trusted");
+    expect(tierFromDelegationScore(79.9)).toBe("standard");
+    expect(tierFromDelegationScore(65)).toBe("standard");
+    expect(tierFromDelegationScore(64.9)).toBe("probation");
+  });
+
+  it("keeps Senior 92.3 + Trusted 86.8 attenuated to Trusted, not Senior Autonomous", () => {
+    const result = evaluateDelegationChain({
+      callerTier: "senior",
+      delegateTier: "trusted",
+      tool: "postgres.read_analytics",
+      revoked: false,
+    });
+    expect(result.effectiveScore).toBe(86.8);
+    expect(result.effectiveTier).toBe("trusted");
+    expect(result.effectiveTierLabel).toBe("Trusted");
+    expect(result.hops[2]?.tierLabel).toBe("Trusted");
+    expect(result.hops[2]?.score).toBe(86.8);
+  });
+
   it("computes effectiveScore as the min of caller and delegate scores", () => {
     expect(DELEGATION_FORMULA).toBe("effectiveScore = min(callerScore, delegateScore)");
     expect(attenuateDelegationScore(92.3, 58.4)).toBe(58.4);

@@ -15,3 +15,4 @@ export * from "./tool-risk";
 export * from "./trust-trajectory";
 export * from "./schema-pin";
 export * from "./delegation-attenuation";
+export * from "./autonomy-hysteresis";

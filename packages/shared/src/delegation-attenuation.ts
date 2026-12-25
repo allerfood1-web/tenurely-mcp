@@ -107,10 +107,11 @@ export function scoreForDelegationTier(tier: DelegationTier): number {
   return DELEGATION_TIER_SCORES[tier];
 }
 
+/** Canonical Tenurely score-to-tier map used by the delegation inspector. */
 export function tierFromDelegationScore(score: number): DelegationTier {
-  if (score >= 85) return "senior";
-  if (score >= 75) return "trusted";
-  if (score >= 60) return "standard";
+  if (score >= 90) return "senior";
+  if (score >= 80) return "trusted";
+  if (score >= 65) return "standard";
   return "probation";
 }
 
